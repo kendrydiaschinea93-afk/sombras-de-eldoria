@@ -14,6 +14,8 @@ npx serve .
 python3 -m http.server 8000
 ```
 
+> **¿Solo quieres un archivo?** Usa **`jugar.html`**: es una versión autónoma con todo el juego incrustado (CSS + JS). Puedes descargarlo solo, guardarlo donde quieras y abrirlo con doble clic. Se regenera desde `index.html` con el script de la sección inferior.
+
 ## Controles
 
 | Tecla | Acción |
@@ -44,6 +46,7 @@ python3 -m http.server 8000
 
 ```
 index.html      Punto de entrada (dos canvas: mundo pixelado + UI nítida)
+jugar.html      Versión autónoma en un solo archivo (todo incrustado)
 style.css       Layout, escalado pixelado, scanlines
 js/sprites.js   Pixel art (sprites y tiles dibujados píxel a píxel)
 js/audio.js     Sintetizador de efectos y música
@@ -53,4 +56,19 @@ js/maps.js      Generación de los 4 mapas (tiles, portales, spawns, NPCs)
 js/entities.js  Enemigos, IA, colisiones y física
 js/ui.js        HUD, menús, minimapa, diálogos
 js/game.js      Bucle principal, combate, guardado, estados
+```
+
+Para regenerar `jugar.html` tras editar el código:
+
+```bash
+node -e "
+const fs=require('fs');
+let html=fs.readFileSync('index.html','utf8');
+html=html.replace('<link rel=\"stylesheet\" href=\"style.css\">','<style>\n'+fs.readFileSync('style.css','utf8')+'\n</style>');
+const files=['audio.js','sprites.js','items.js','quests.js','maps.js','entities.js','ui.js','game.js'];
+let js='';for(const f of files)js+='\n/* ===== '+f+' ===== */\n'+fs.readFileSync('js/'+f,'utf8');
+html=html.replace(/<script src=\"js\/[^\"]+\"><\/script>\s*/g,'');
+html=html.replace('</body>','<script>\n'+js+'\n</script>\n</body>');
+fs.writeFileSync('jugar.html',html);
+"
 ```
