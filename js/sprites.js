@@ -210,6 +210,23 @@ const GOBLIN_ROWS = [
 ];
 const GOBLIN_PAL = { o: '#20261c', g: '#6fae4a', e: '#c03030', m: '#2c4028', r: '#a03a3a', R: '#6e2626', b: '#5a3a20' };
 
+const GOBLIN_ROWS2 = [
+  "...oooooooo...",
+  "..oggggggggo..",
+  "..ogeggggego..",
+  "..oggggggggo..",
+  "...oggmmggo...",
+  "....oooooo....",
+  "..ooorrrroo...",
+  ".ogorRRRRrogo.",
+  ".ogorRRRRrogo.",
+  "..oorrrrrroo..",
+  "...obbbbbo....",
+  "..ob....bo....",
+  ".ob......bo...",
+  ".oo......oo..."
+];
+
 const BAT_ROWS = [
   "o..........o",
   "oo........oo",
@@ -221,6 +238,17 @@ const BAT_ROWS = [
   ".....o.o...."
 ];
 const BAT_PAL = { o: '#3a2145', p: '#7a4a8f', e: '#e04040' };
+
+const BAT_ROWS2 = [
+  "............",
+  "............",
+  "....oooo....",
+  "...oppppo...",
+  ".oopeppepoo.",
+  ".oppppppppo.",
+  "..o.opo.o...",
+  "............"
+];
 
 const SKEL_ROWS = [
   "...oooooo...",
@@ -239,6 +267,23 @@ const SKEL_ROWS = [
   "....oo.oo..."
 ];
 const SKEL_PAL = { o: '#6b675a', m: '#e8e6da', e: '#15130f' };
+
+const SKEL_ROWS2 = [
+  "...oooooo...",
+  "..ommmmmmo..",
+  "..omemmemo..",
+  "..ommmmmmo..",
+  "...ommmmo...",
+  "....oooo....",
+  "..oommmmoo..",
+  ".omommmomo..",
+  ".omommmomo..",
+  "..oommmmoo..",
+  "....mm.mm...",
+  "...omm.mmo..",
+  "...om...mo..",
+  "...oo...oo.."
+];
 
 const BOSS_ROWS = [
   "..g...gg...g......",
@@ -261,6 +306,27 @@ const BOSS_ROWS = [
   "...ooo..ooo......."
 ];
 const BOSS_PAL = { o: '#5a544a', m: '#d8d4c4', g: '#d4af37', e: '#ff3b3b' };
+
+const BOSS_ROWS2 = [
+  "..g...gg...g......",
+  "..gg.gggg.gg......",
+  "...gggggggg.......",
+  "..oommmmmmoo......",
+  "..ommmmmmmmo......",
+  "..omemmmmemo......",
+  "..ommmmmmmmo......",
+  "...ommmmmmo.......",
+  "....oooooo........",
+  ".oooommmmmmooo....",
+  ".omoommmmmmomo....",
+  ".omoommmmmmomo....",
+  "..oommmmmmoo......",
+  "....ommmmmo.......",
+  "...omm..mmo.......",
+  "...omm..mmo.......",
+  "...omm..mmo.......",
+  "...ooo..ooo......."
+];
 
 const HERB_ROWS = [
   "....g...",
@@ -410,6 +476,16 @@ function buildTiles() {
   water.x.fillRect(11, 6, 4, 1);
   T[TILE.WATER] = water.c;
 
+  let water2 = base('#2b6cb0');
+  water2.x.fillStyle = '#4a8fd4';
+  water2.x.fillRect(2, 2, 5, 1);
+  water2.x.fillRect(10, 7, 4, 1);
+  water2.x.fillRect(4, 11, 5, 1);
+  water2.x.fillStyle = '#1e4f8a';
+  water2.x.fillRect(8, 5, 4, 1);
+  water2.x.fillRect(1, 10, 3, 1);
+  T[TILE.WATER2] = water2.c;
+
   let path = base('#c9a86a');
   specks(path, ['#b08d52', '#d4b87e', '#a5834b'], 24);
   T[TILE.PATH] = path.c;
@@ -523,14 +599,29 @@ function buildSprites() {
   SPR.hero.right = [pxSprite(HERO_RIGHT0, HERO_PAL), pxSprite(HERO_RIGHT1, HERO_PAL)];
   SPR.hero.left = [flipSprite(SPR.hero.right[0]), flipSprite(SPR.hero.right[1])];
 
-  SPR.enemies.slime = pxSprite(SLIME_ROWS, SLIME_PAL);
-  SPR.enemies.goblin = pxSprite(GOBLIN_ROWS, GOBLIN_PAL);
-  SPR.enemies.bat = pxSprite(BAT_ROWS, BAT_PAL);
-  SPR.enemies.skel = pxSprite(SKEL_ROWS, SKEL_PAL);
-  SPR.enemies.boss = pxSprite(BOSS_ROWS, BOSS_PAL);
-  SPR.enemiesF.goblin = flipSprite(SPR.enemies.goblin);
-  SPR.enemiesF.bat = flipSprite(SPR.enemies.bat);
-  SPR.enemiesF.skel = flipSprite(SPR.enemies.skel);
+  const slime = pxSprite(SLIME_ROWS, SLIME_PAL);
+  const goblin0 = pxSprite(GOBLIN_ROWS, GOBLIN_PAL);
+  const goblin1 = pxSprite(GOBLIN_ROWS2, GOBLIN_PAL);
+  const bat0 = pxSprite(BAT_ROWS, BAT_PAL);
+  const bat1 = pxSprite(BAT_ROWS2, BAT_PAL);
+  const skel0 = pxSprite(SKEL_ROWS, SKEL_PAL);
+  const skel1 = pxSprite(SKEL_ROWS2, SKEL_PAL);
+  const boss0 = pxSprite(BOSS_ROWS, BOSS_PAL);
+  const boss1 = pxSprite(BOSS_ROWS2, BOSS_PAL);
+
+  SPR.enemies = { slime, goblin: goblin0, bat: bat0, skel: skel0, boss: boss0 };
+  SPR.frames = {
+    slime: [slime],
+    goblin: [goblin0, goblin1],
+    bat: [bat0, bat1],
+    skel: [skel0, skel1],
+    boss: [boss0, boss1]
+  };
+  SPR.framesF = {
+    goblin: [flipSprite(goblin0), flipSprite(goblin1)],
+    bat: [flipSprite(bat0), flipSprite(bat1)],
+    skel: [flipSprite(skel0), flipSprite(skel1)]
+  };
 
   SPR.npcs.elder = npcSprite('#9aa0ac', '#e8e6da', true);
   SPR.npcs.shop = npcSprite('#3b6ea5', '#5a3a20', false);

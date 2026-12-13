@@ -32,7 +32,7 @@ function bar(x, y, w, h, frac, fg, bg) {
 const MM_COLORS = [
   '#4f9143', '#5a9d4a', '#6fae4a', '#2f6b34', '#2b6cb0', '#c9a86a',
   '#8f8a99', '#a04040', '#7a4a26', '#a3743f', '#57504a', '#332f2b',
-  '#59d7e8', '#3a3230', '#221d1c', '#cfcabb'
+  '#59d7e8', '#3a3230', '#221d1c', '#cfcabb', '#2b6cb0'
 ];
 
 function drawHUD() {

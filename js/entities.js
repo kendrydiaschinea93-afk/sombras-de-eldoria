@@ -17,8 +17,10 @@ function makeEnemy(type, x, y) {
     t: Math.random() * 2, wx: 0, wy: 0,
     cd: 0, flash: 0,
     kb: { x: 0, y: 0 },
-    dead: false, respawnT: 0,
-    telegraph: 0, chargeT: 0, attackT: 0,
+    dead: false, dying: false, deathT: 0,
+    respawnT: 0,
+    telegraph: 0, chargeT: 0, attackT: d.boss ? 3 : 0,
+    moved: false,
     enraged: false,
     animT: Math.random() * 2,
     rect: null
@@ -58,14 +60,12 @@ function randomWalkableIn(rect) {
   return null;
 }
 
-function npcBlocks(x, y) {
-  for (const n of G.map.npcs) {
-    if (Math.hypot(n.x - x, n.y - y) < 12) return true;
-  }
-  return false;
-}
-
 function updateEnemy(e, dt) {
+  if (e.dying) {
+    e.deathT -= dt;
+    if (e.deathT <= 0) e.dead = true;
+    return;
+  }
   if (e.dead) {
     e.respawnT -= dt;
     if (e.respawnT <= 0 && !e.d.boss && G.map) tryRespawn(e);
@@ -75,6 +75,7 @@ function updateEnemy(e, dt) {
   e.animT += dt;
   e.flash = Math.max(0, e.flash - dt);
   e.cd = Math.max(0, e.cd - dt);
+  e.moved = false;
 
   const dx = p.x - e.x;
   const dy = p.y - e.y;
@@ -100,6 +101,7 @@ function updateEnemy(e, dt) {
   } else if (dist < e.d.aggro && dist > 0.1) {
     e.state = 'chase';
     moveEntity(e, (dx / dist) * spd * dt, (dy / dist) * spd * dt);
+    e.moved = true;
     if (Math.abs(dx) > 1) e.dir = dx > 0 ? 1 : -1;
     if (dist < 15 && e.cd <= 0) {
       hurtPlayer(Math.round(e.d.dmg * (e.enraged ? 1.2 : 1)));
@@ -115,6 +117,7 @@ function updateEnemy(e, dt) {
     }
     if (e.wx || e.wy) {
       moveEntity(e, e.wx * spd * 0.4 * dt, e.wy * spd * 0.4 * dt);
+      e.moved = true;
       if (Math.abs(e.wx) > 0.2) e.dir = e.wx > 0 ? 1 : -1;
     }
     const hx = e.homeX !== undefined ? e.homeX - e.x : 0;
@@ -137,6 +140,7 @@ function updateBossAI(e, dt, dist, dx, dy, spd) {
     e.chargeT -= dt;
     if (dist > 1) {
       moveEntity(e, (dx / dist) * spd * 3 * dt, (dy / dist) * spd * 3 * dt, 7, 8);
+      e.moved = true;
     }
     if (dist < 20 && e.cd <= 0) {
       hurtPlayer(Math.round(e.d.dmg * 1.3));
@@ -152,6 +156,7 @@ function updateBossAI(e, dt, dist, dx, dy, spd) {
   }
   if (dist > 0.1) {
     moveEntity(e, (dx / dist) * spd * dt, (dy / dist) * spd * dt);
+    e.moved = true;
     if (Math.abs(dx) > 1) e.dir = dx > 0 ? 1 : -1;
   }
   if (dist < 22 && e.cd <= 0) {
@@ -170,6 +175,8 @@ function tryRespawn(e) {
     return;
   }
   e.dead = false;
+  e.dying = false;
+  e.moved = false;
   e.x = pos.x;
   e.y = pos.y;
   e.hp = e.maxHp;
@@ -185,7 +192,10 @@ function spawnBossMinions(boss) {
     const pos = randomWalkableIn([10, 4, 6, 10]);
     if (!pos) continue;
     const m = makeEnemy('skel', pos.x, pos.y);
+    m.homeX = pos.x;
+    m.homeY = pos.y;
     m.rect = [10, 4, 6, 10];
     G.enemies.push(m);
+    spawnParticles(pos.x, pos.y - 8, 10, '#d8d4c4');
   }
 }

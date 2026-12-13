@@ -22,6 +22,7 @@ const G = {
   popups: [],
   cam: { x: 0, y: 0 },
   shake: 0,
+  hitStop: 0,
   portalCd: 0,
   msg: '',
   msgT: 0,
@@ -236,6 +237,8 @@ function loadMap(id, tx, ty) {
     G.player.x = tx;
     G.player.y = ty;
   }
+  G.cam.x = Math.max(0, Math.min(G.map.w * 16 - VIEW_W, G.player.x - VIEW_W / 2));
+  G.cam.y = Math.max(0, Math.min(G.map.h * 16 - VIEW_H, G.player.y - VIEW_H / 2));
   G.portalCd = 0.8;
   showMsg(def.name);
   saveGame();
@@ -251,7 +254,7 @@ function doAttack() {
   const fy = p.y + dirV[1] * 14;
   let hitAny = false;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || e.dying) continue;
     const d = Math.hypot(e.x - fx, e.y - fy);
     if (d < 22 || Math.hypot(e.x - p.x, e.y - p.y) < 14) {
       damageEnemy(e, playerAtk() * (0.85 + Math.random() * 0.3), dirV);
@@ -269,7 +272,7 @@ function doSpin() {
   Sfx.spin();
   spawnParticles(p.x, p.y - 4, 12, '#8ab8ff');
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || e.dying) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     if (d < 36) {
       const nx = d > 0 ? (e.x - p.x) / d : 0;
@@ -285,14 +288,18 @@ function damageEnemy(e, raw, dirV) {
   e.flash = 0.15;
   e.kb.x = (dirV ? dirV[0] : 0) * 90;
   e.kb.y = (dirV ? dirV[1] : 0) * 90;
+  G.hitStop = 0.045;
   G.popups.push(makePop(e.x + (Math.random() * 8 - 4), e.y - 16, String(dmg), '#ffd34d'));
   spawnParticles(e.x, e.y - 8, 5, '#ff8a5a');
   if (e.hp <= 0) killEnemy(e);
 }
 
 function killEnemy(e) {
-  e.dead = true;
+  e.dying = true;
+  e.deathT = 0.35;
   e.respawnT = 25;
+  e.kb.x = 0;
+  e.kb.y = 0;
   spawnParticles(e.x, e.y - 8, e.d.boss ? 30 : 14, e.d.boss ? '#d8d4c4' : '#9adf6a');
   const p = G.player;
   p.killCounts[e.type] = (p.killCounts[e.type] || 0) + 1;
@@ -313,6 +320,12 @@ function killEnemy(e) {
     G.pickups.push({ kind: 'shard', x: e.x + 6, y: e.y, t: 0, got: false });
   }
   if (e.d.boss) {
+    for (const o of G.enemies) {
+      if (o !== e && !o.dead && !o.dying) {
+        o.hp = 0;
+        killEnemy(o);
+      }
+    }
     G.flags.bossDead = true;
     G.victoryT = 2.2;
     Sfx.boss();
@@ -545,6 +558,8 @@ function invUse() {
   } else {
     Sfx.err();
   }
+  const nl = invList().length;
+  if (G.ui.invSel >= nl) G.ui.invSel = Math.max(0, nl - 1);
 }
 
 function updatePlay(dt) {
@@ -594,10 +609,10 @@ function updatePlay(dt) {
   for (const e of G.enemies) updateEnemy(e, dt);
   for (let i = 0; i < G.enemies.length; i++) {
     const a = G.enemies[i];
-    if (a.dead) continue;
+    if (a.dead || a.dying) continue;
     for (let j = i + 1; j < G.enemies.length; j++) {
       const b = G.enemies[j];
-      if (b.dead) continue;
+      if (b.dead || b.dying) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
       const d = Math.hypot(dx, dy);
       if (d < 10 && d > 0) {
@@ -636,8 +651,11 @@ function updatePlay(dt) {
     if (G.victoryT <= 0) G.state = 'victory';
   }
 
-  G.cam.x = Math.max(0, Math.min(G.map.w * 16 - VIEW_W, p.x - VIEW_W / 2));
-  G.cam.y = Math.max(0, Math.min(G.map.h * 16 - VIEW_H, p.y - VIEW_H / 2));
+  const ctx = Math.max(0, Math.min(G.map.w * 16 - VIEW_W, p.x - VIEW_W / 2));
+  const cty = Math.max(0, Math.min(G.map.h * 16 - VIEW_H, p.y - VIEW_H / 2));
+  const cf = Math.min(1, dt * 8);
+  G.cam.x += (ctx - G.cam.x) * cf;
+  G.cam.y += (cty - G.cam.y) * cf;
 }
 
 function drawPlayer() {
@@ -645,16 +663,40 @@ function drawPlayer() {
   if (p.invuln > 0 && ((G.time * 18) | 0) % 2 === 0) return;
   const set = SPR.hero[p.dir];
   const spr = set[p.frame] || set[0];
-  gameCtx.drawImage(spr, Math.round(p.x - spr.width / 2), Math.round(p.y + 8 - spr.height));
+  let ox = 0, oy = 0;
+  if (p.attackT > 0) {
+    const dv = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[p.dir];
+    ox = dv[0] * 3;
+    oy = dv[1] * 3;
+  } else if (p.frame === 1 && p.moving) {
+    oy = -1;
+  }
+  gameCtx.drawImage(spr, Math.round(p.x + ox - spr.width / 2), Math.round(p.y + oy + 8 - spr.height));
 }
 
 function drawEnemy(e) {
-  let spr = SPR.enemies[e.d.spr];
-  if (e.dir < 0 && SPR.enemiesF[e.d.spr]) spr = SPR.enemiesF[e.d.spr];
+  const frames = e.dir < 0 && SPR.framesF[e.d.spr] ? SPR.framesF[e.d.spr] : SPR.frames[e.d.spr];
+  const spr0 = frames[0];
   gameCtx.fillStyle = 'rgba(0,0,0,0.25)';
   gameCtx.beginPath();
   gameCtx.ellipse(e.x, e.y + 6, 7, 3, 0, 0, Math.PI * 2);
   gameCtx.fill();
+  if (e.dying) {
+    const frac = Math.max(0, e.deathT / 0.35);
+    const s = 0.5 + 0.5 * frac;
+    gameCtx.globalAlpha = frac;
+    gameCtx.drawImage(spr0, Math.round(e.x - spr0.width * s / 2), Math.round(e.y + 8 - spr0.height * s), spr0.width * s, spr0.height * s);
+    gameCtx.globalAlpha = 1;
+    return;
+  }
+  let spr = spr0;
+  if (e.d.spr === 'bat') {
+    spr = frames[((e.animT * 10) | 0) % 2];
+  } else if (e.d.spr === 'boss') {
+    spr = frames[((e.animT * 2) | 0) % 2];
+  } else if (frames.length > 1) {
+    spr = frames[e.moved ? ((e.animT * 7) | 0) % 2 : 0];
+  }
   if (e.d.spr === 'slime') {
     const s = 1 + Math.sin(e.animT * 6) * 0.12;
     gameCtx.drawImage(spr, Math.round(e.x - spr.width / 2), Math.round(e.y + 6 - spr.height * s), spr.width, spr.height * s);
@@ -675,13 +717,14 @@ function drawEnemy(e) {
   }
 }
 
-function drawNpc(n) {
+function drawNpc(n, bob) {
+  bob = bob || 0;
   const spr = SPR.npcs[n.id];
   gameCtx.fillStyle = 'rgba(0,0,0,0.25)';
   gameCtx.beginPath();
   gameCtx.ellipse(n.x, n.y + 6, 6, 2.5, 0, 0, Math.PI * 2);
   gameCtx.fill();
-  gameCtx.drawImage(spr, Math.round(n.x - spr.width / 2), Math.round(n.y + 8 - spr.height));
+  gameCtx.drawImage(spr, Math.round(n.x - spr.width / 2), Math.round(n.y + bob + 8 - spr.height));
   let mark = null;
   let color = '#ffd34d';
   if (n.id === 'elder' && G.quest.index < MAIN_QUESTS.length) {
@@ -708,11 +751,33 @@ function drawNpc(n) {
 function drawSword() {
   const p = G.player;
   if (p.attackT <= 0) return;
-  const rot = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.dir];
+  const prog = 1 - p.attackT / 0.16;
+  const base = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.dir];
   gameCtx.save();
   gameCtx.translate(Math.round(p.x), Math.round(p.y - 2));
-  gameCtx.rotate(rot + (p.attackT > 0.08 ? -0.5 : 0.3));
-  gameCtx.drawImage(SPR.sword, 4, -12);
+  gameCtx.rotate(base - 0.9 + prog * 1.8);
+  gameCtx.drawImage(SPR.sword, 2, -13);
+  gameCtx.restore();
+}
+
+function drawSlash() {
+  const p = G.player;
+  if (p.attackT <= 0) return;
+  const prog = 1 - p.attackT / 0.16;
+  const base = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.dir];
+  gameCtx.save();
+  gameCtx.translate(Math.round(p.x), Math.round(p.y - 4));
+  gameCtx.rotate(base - 1.1 + prog * 1.9);
+  gameCtx.strokeStyle = 'rgba(255,235,170,' + Math.max(0, 0.85 - prog * 0.75) + ')';
+  gameCtx.lineWidth = 3;
+  gameCtx.beginPath();
+  gameCtx.arc(0, 0, 17, -0.55, 0.55);
+  gameCtx.stroke();
+  gameCtx.strokeStyle = 'rgba(255,255,255,' + Math.max(0, 0.6 - prog * 0.55) + ')';
+  gameCtx.lineWidth = 1.5;
+  gameCtx.beginPath();
+  gameCtx.arc(0, 0, 20, -0.4, 0.4);
+  gameCtx.stroke();
   gameCtx.restore();
 }
 
@@ -740,7 +805,9 @@ function render() {
   const y1 = Math.min(G.map.h - 1, ((G.cam.y + VIEW_H) / 16) + 1 | 0);
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
-      gameCtx.drawImage(SPR.tiles[G.map.tiles[ty * G.map.w + tx]], tx * 16, ty * 16);
+      let tid = G.map.tiles[ty * G.map.w + tx];
+      if (tid === TILE.WATER && ((G.time * 1.5) | 0) % 2 === 1) tid = TILE.WATER2;
+      gameCtx.drawImage(SPR.tiles[tid], tx * 16, ty * 16);
     }
   }
 
@@ -755,7 +822,10 @@ function render() {
   for (const e of G.enemies) {
     if (!e.dead) list.push({ y: e.y, f: () => drawEnemy(e) });
   }
-  for (const n of G.map.npcs) list.push({ y: n.y, f: () => drawNpc(n) });
+  for (const n of G.map.npcs) {
+    const bob = Math.round(Math.sin(G.time * 2 + n.x * 0.13));
+    list.push({ y: n.y, f: () => drawNpc(n, bob) });
+  }
   list.push({ y: G.player.y, f: drawPlayer });
   list.sort((a, b) => a.y - b.y);
   for (const it of list) it.f();
@@ -767,6 +837,7 @@ function render() {
   }
   gameCtx.globalAlpha = 1;
 
+  drawSlash();
   drawSword();
 
   gameCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -774,6 +845,7 @@ function render() {
   drawPopups();
   drawEnemyBars();
   drawDarkness();
+  drawLowHp();
   drawHUD();
   drawMsg();
 
@@ -787,8 +859,8 @@ function render() {
 
 function onKey(code) {
   if (G.state === 'title') {
-    if (code === 'KeyN') newGame();
-    else if (code === 'KeyC' && hasSave()) loadGame();
+    if (code === 'KeyN' || ((code === 'Enter' || code === 'Space') && !hasSave())) newGame();
+    else if (code === 'KeyC' || ((code === 'Enter' || code === 'Space') && hasSave())) loadGame();
     return;
   }
   if (G.state === 'dead') { respawn(); return; }
@@ -856,11 +928,30 @@ window.addEventListener('keyup', e => {
   G.keys[e.code] = false;
 });
 
+function drawLowHp() {
+  const p = G.player;
+  if (!p || p.hp <= 0 || p.hp / p.maxHp > 0.3) return;
+  const a = 0.16 + 0.12 * Math.sin(G.time * 6);
+  const grd = uctx.createRadialGradient(480, 288, 200, 480, 288, 560);
+  grd.addColorStop(0, 'rgba(120,0,0,0)');
+  grd.addColorStop(1, 'rgba(120,0,0,' + Math.max(0, a) + ')');
+  uctx.fillStyle = grd;
+  uctx.fillRect(0, 0, 960, 576);
+}
+
 function frame(ts) {
   const dt = Math.min(0.05, (ts - G.last) / 1000 || 0);
   G.last = ts;
-  if (G.state === 'play') updatePlay(dt);
-  else G.time += dt;
+  if (G.state === 'play') {
+    if (G.hitStop > 0) {
+      G.hitStop -= dt;
+      G.time += dt;
+    } else {
+      updatePlay(dt);
+    }
+  } else {
+    G.time += dt;
+  }
   render();
   requestAnimationFrame(frame);
 }
