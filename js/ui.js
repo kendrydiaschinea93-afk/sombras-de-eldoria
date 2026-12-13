@@ -32,26 +32,36 @@ function bar(x, y, w, h, frac, fg, bg) {
 const MM_COLORS = [
   '#4f9143', '#5a9d4a', '#6fae4a', '#2f6b34', '#2b6cb0', '#c9a86a',
   '#8f8a99', '#a04040', '#7a4a26', '#a3743f', '#57504a', '#332f2b',
-  '#59d7e8', '#3a3230', '#221d1c', '#cfcabb', '#2b6cb0'
+  '#59d7e8', '#3a3230', '#221d1c', '#cfcabb', '#2b6cb0', '#6fae4a'
 ];
 
 function drawHUD() {
   const p = G.player;
   if (!p) return;
-  panel(8, 8, 234, 88);
-  txt('Nv ' + p.level, 18, 14, 14, '#ffd34d');
-  txt('PV', 18, 34, 11, '#ff8a8a');
-  bar(46, 36, 150, 10, p.hp / p.maxHp, '#e04545', '#3a1414');
-  txt(p.hp + '/' + p.maxHp, 200, 34, 10, '#fff');
-  txt('PM', 18, 50, 11, '#8ab8ff');
-  bar(46, 52, 150, 8, p.mp / p.maxMp, '#4a7de0', '#141c3a');
-  txt(p.mp + '/' + p.maxMp, 200, 50, 10, '#fff');
-  bar(18, 66, 196, 4, p.xp / xpNeed(p.level), '#ffd34d', '#3a3414');
+  panel(8, 8, 272, 94);
+  uctx.fillStyle = '#141024';
+  uctx.fillRect(16, 16, 50, 62);
+  uctx.strokeStyle = '#8a6d3b';
+  uctx.lineWidth = 1;
+  uctx.strokeRect(16.5, 16.5, 49, 61);
+  uctx.imageSmoothingEnabled = false;
+  const heroSquashed = SPR.hero.down[0];
+  uctx.drawImage(heroSquashed, 24, 19, 34, 40);
+  txt('Nv ' + p.level, 41, 64, 12, '#ffd34d', 'center');
+
+  const bx = 78;
+  txt('PV', bx, 16, 11, '#ff8a8a');
+  bar(bx + 26, 18, 132, 10, p.hp / p.maxHp, '#e04545', '#3a1414');
+  txt(p.hp + '/' + p.maxHp, bx + 162, 16, 10, '#fff');
+  txt('PM', bx, 34, 11, '#8ab8ff');
+  bar(bx + 26, 36, 132, 8, p.mp / p.maxMp, '#4a7de0', '#141c3a');
+  txt(p.mp + '/' + p.maxMp, bx + 162, 34, 10, '#fff');
+  bar(bx, 52, 182, 4, p.xp / xpNeed(p.level), '#ffd34d', '#3a3414');
   uctx.fillStyle = '#e8c33a';
   uctx.beginPath();
-  uctx.arc(24, 80, 4, 0, Math.PI * 2);
+  uctx.arc(bx + 6, 74, 4, 0, Math.PI * 2);
   uctx.fill();
-  txt(p.gold + ' oro', 34, 76, 12, '#ffd34d');
+  txt(p.gold + ' oro', bx + 16, 68, 12, '#ffd34d');
 
   drawMinimap();
 
@@ -225,31 +235,83 @@ function drawQuests() {
   txt('Q/Esc: cerrar', 480, 496, 11, '#8a80b8', 'center');
 }
 
+let TITLE_STARS = null;
+
 function drawTitle() {
+  if (!TITLE_STARS) {
+    const rng = mulberry32(7);
+    TITLE_STARS = [];
+    for (let i = 0; i < 90; i++) {
+      TITLE_STARS.push({ x: rng() * 960, y: rng() * 380, p: rng() * 6.28, s: rng() < 0.2 ? 2 : 1 });
+    }
+  }
   uctx.fillStyle = '#0a0812';
   uctx.fillRect(0, 0, 960, 576);
-  const rng = mulberry32(7);
-  for (let i = 0; i < 70; i++) {
-    uctx.fillStyle = rng() < 0.3 ? '#6a5aa0' : '#3a3460';
-    uctx.fillRect((rng() * 960) | 0, (rng() * 576) | 0, 2, 2);
+  for (const st of TITLE_STARS) {
+    uctx.globalAlpha = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(G.time * 2 + st.p));
+    uctx.fillStyle = '#cfc8ff';
+    uctx.fillRect(st.x, st.y, st.s, st.s);
   }
-  const grd = uctx.createRadialGradient(480, 288, 40, 480, 288, 420);
-  grd.addColorStop(0, 'rgba(90,60,160,0.18)');
-  grd.addColorStop(1, 'rgba(0,0,0,0)');
-  uctx.fillStyle = grd;
-  uctx.fillRect(0, 0, 960, 576);
+  uctx.globalAlpha = 1;
 
+  const mg = uctx.createRadialGradient(820, 90, 10, 820, 90, 90);
+  mg.addColorStop(0, 'rgba(230,225,255,0.45)');
+  mg.addColorStop(1, 'rgba(230,225,255,0)');
+  uctx.fillStyle = mg;
+  uctx.fillRect(720, 0, 200, 190);
+  uctx.fillStyle = '#e8e4f5';
+  uctx.beginPath();
+  uctx.arc(820, 90, 26, 0, Math.PI * 2);
+  uctx.fill();
+  uctx.fillStyle = '#c9c4e0';
+  uctx.beginPath();
+  uctx.arc(812, 84, 5, 0, Math.PI * 2);
+  uctx.fill();
+  uctx.beginPath();
+  uctx.arc(828, 98, 4, 0, Math.PI * 2);
+  uctx.fill();
+
+  uctx.fillStyle = '#12101f';
+  uctx.beginPath();
+  uctx.moveTo(0, 490);
+  for (let x = 0; x <= 960; x += 8) {
+    uctx.lineTo(x, 472 - 38 * Math.sin(x * 0.006 + 2) - 18 * Math.sin(x * 0.013));
+  }
+  uctx.lineTo(960, 576);
+  uctx.lineTo(0, 576);
+  uctx.closePath();
+  uctx.fill();
+  uctx.fillStyle = '#0b0915';
+  uctx.beginPath();
+  uctx.moveTo(0, 525);
+  for (let x = 0; x <= 960; x += 8) {
+    uctx.lineTo(x, 518 - 24 * Math.sin(x * 0.009 + 5));
+  }
+  uctx.lineTo(960, 576);
+  uctx.lineTo(0, 576);
+  uctx.closePath();
+  uctx.fill();
+
+  for (let i = 0; i < 14; i++) {
+    const ex = ((i * 71) % 960) + Math.sin(G.time + i) * 26;
+    const cyc = (G.time * 22 + i * 61) % 420;
+    uctx.globalAlpha = 0.55 * (1 - cyc / 420);
+    uctx.fillStyle = i % 2 ? '#ffb84a' : '#ff7a4a';
+    uctx.fillRect(ex, 560 - cyc, 2, 2);
+  }
+  uctx.globalAlpha = 1;
+
+  const walkX = ((G.time * 55) % 1150) - 80;
+  const fr = ((G.time * 7) | 0) % 2;
+  const hop = Math.abs(Math.sin(G.time * 7)) * 5;
   uctx.imageSmoothingEnabled = false;
-  const hero = SPR.hero.down[0];
-  uctx.drawImage(hero, 480 - 48, 190, 96, 96);
-  const skel = SPR.enemies.skel;
-  uctx.drawImage(skel, 250, 240, 48, 56);
-  uctx.drawImage(SPR.enemies.goblin, 640, 236, 56, 56);
+  uctx.drawImage(SPR.frames.slime[0], walkX - 52, 448 - hop, 36, 27);
+  uctx.drawImage(SPR.hero.right[fr], walkX, 432, 48, 48);
 
-  uctx.fillStyle = 'rgba(0,0,0,0.5)';
-  uctx.fillRect(200, 66, 560, 60);
-  txt('SOMBRAS DE ELDORIA', 480, 76, 42, '#ffd34d', 'center');
-  txt('~ Un RPG de acción en pixel art ~', 480, 122, 15, '#9a8fd0', 'center');
+  uctx.fillStyle = 'rgba(0,0,0,0.55)';
+  uctx.fillRect(180, 60, 600, 62);
+  txt('SOMBRAS DE ELDORIA', 480, 70, 42, '#ffd34d', 'center');
+  txt('~ Un RPG de acción en pixel art ~', 480, 116, 15, '#9a8fd0', 'center');
 
   const opts = [];
   if (hasSave()) opts.push(['C — Continuar partida', '#9adf6a']);
@@ -259,11 +321,31 @@ function drawTitle() {
     txt(o, 480, y, 17, c, 'center');
     y += 30;
   }
-  if (((G.time * 2) | 0) % 2 === 0) txt('Pulsa una tecla para comenzar', 480, 408, 13, '#8a80b8', 'center');
+  if (((G.time * 2) | 0) % 2 === 0) txt('Pulsa N, C o Enter para comenzar', 480, 404, 13, '#8a80b8', 'center');
 
-  txt('WASD/Flechas: mover · Espacio: atacar · Mayús: golpe giratorio', 480, 470, 12, '#6f6690', 'center');
-  txt('E: interactuar · I: inventario · Q: misiones · M: música', 480, 492, 12, '#6f6690', 'center');
+  txt('WASD/Flechas: mover · Espacio: atacar · Mayús: golpe giratorio', 480, 468, 12, '#6f6690', 'center');
+  txt('E: interactuar · I: inventario · Q: misiones · M: música', 480, 490, 12, '#6f6690', 'center');
   txt('Elimina enemigos, cumple misiones del Anciano Maren y derrota al Rey Esqueleto.', 480, 530, 12, '#55507a', 'center');
+}
+
+function drawBossIntro() {
+  if (!(G.bossIntro > 0)) return;
+  const total = 3.2;
+  const t = G.bossIntro;
+  const a = Math.max(0, Math.min(1, (total - t) / 0.4, t / 0.6));
+  uctx.fillStyle = 'rgba(0,0,0,' + 0.78 * a + ')';
+  uctx.fillRect(0, 0, 960, 72);
+  uctx.fillRect(0, 504, 960, 72);
+  uctx.globalAlpha = a;
+  txt('— REY ESQUELETO —', 480, 236, 34, '#ff5a5a', 'center');
+  txt('El mal antiguo despierta en su cripta...', 480, 288, 15, '#e0d0d0', 'center');
+  uctx.globalAlpha = 1;
+}
+
+function drawFade() {
+  if (!(G.fade > 0)) return;
+  uctx.fillStyle = 'rgba(4,3,10,' + Math.min(1, G.fade) + ')';
+  uctx.fillRect(0, 0, 960, 576);
 }
 
 function drawDead() {

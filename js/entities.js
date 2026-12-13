@@ -76,6 +76,7 @@ function updateEnemy(e, dt) {
   e.flash = Math.max(0, e.flash - dt);
   e.cd = Math.max(0, e.cd - dt);
   e.moved = false;
+  e.aggroT = Math.max(0, (e.aggroT || 0) - dt);
 
   const dx = p.x - e.x;
   const dy = p.y - e.y;
@@ -99,6 +100,7 @@ function updateEnemy(e, dt) {
   if (e.d.boss) {
     updateBossAI(e, dt, dist, dx, dy, spd);
   } else if (dist < e.d.aggro && dist > 0.1) {
+    if (e.state !== 'chase' && !e.d.boss) e.aggroT = 0.8;
     e.state = 'chase';
     moveEntity(e, (dx / dist) * spd * dt, (dy / dist) * spd * dt);
     e.moved = true;

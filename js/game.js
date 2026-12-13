@@ -23,6 +23,11 @@ const G = {
   cam: { x: 0, y: 0 },
   shake: 0,
   hitStop: 0,
+  fade: 0,
+  bossIntro: 0,
+  ambient: [],
+  ambientT: 0,
+  rings: [],
   portalCd: 0,
   msg: '',
   msgT: 0,
@@ -34,6 +39,13 @@ const G = {
   flags: { bossDead: false, herbs: [] },
   ui: { invSel: 0, shopSel: 0, dlgName: '', dlgLines: [], dlgEnd: null },
   keys: {}
+};
+
+const AMBIENT = {
+  village: { color: '#e8e26a', vy: -7, life: 5, sway: true },
+  forest: { colors: ['#7ac74f', '#a5d86e', '#d8a24a'], vy: 20, life: 5, sway: true },
+  cave: { color: '#8a94a0', vy: 6, life: 6 },
+  lair: { colors: ['#ff7a4a', '#ffb84a'], vy: -24, life: 4 }
 };
 
 function makePlayer() {
@@ -148,6 +160,8 @@ function grantXp(n) {
     p.hp = p.maxHp;
     p.mp = p.maxMp;
     G.popups.push(makePop(p.x, p.y - 26, '¡NIVEL ' + p.level + '!', '#ffd34d'));
+    pushRing(p.x, p.y - 4, '#ffd34d', 40);
+    spawnParticles(p.x, p.y - 8, 16, '#ffe9a0');
     Sfx.level();
   }
 }
@@ -209,6 +223,27 @@ function newGame() {
   Sfx.quest();
 }
 
+function spawnAmbient() {
+  const kind = AMBIENT[G.map.id];
+  if (!kind) return;
+  const colors = kind.colors || [kind.color];
+  const x = G.cam.x - 20 + Math.random() * (VIEW_W + 40);
+  const y = kind.vy > 0 ? G.cam.y - 10 : G.cam.y + VIEW_H + 10;
+  G.ambient.push({
+    x, y,
+    vx: kind.vx !== undefined ? kind.vx : Math.random() * 10 - 5,
+    vy: kind.vy,
+    t: Math.random() * 6,
+    life: kind.life * (0.7 + Math.random() * 0.6),
+    color: colors[(Math.random() * colors.length) | 0],
+    sway: !!kind.sway
+  });
+}
+
+function pushRing(x, y, color, maxR) {
+  G.rings.push({ x, y, r: 5, maxR: maxR || 34, life: 0.45, maxLife: 0.45, color });
+}
+
 function loadMap(id, tx, ty) {
   const def = MAPS[id];
   G.map = def;
@@ -216,6 +251,15 @@ function loadMap(id, tx, ty) {
   G.particles = [];
   G.popups = [];
   G.pickups = [];
+  G.ambient = [];
+  G.rings = [];
+  G.fade = 1;
+  if (id === 'lair' && !G.flags.bossDead) {
+    G.bossIntro = 3.2;
+    Sfx.boss();
+  } else {
+    G.bossIntro = 0;
+  }
   for (const s of def.spawns) {
     for (let i = 0; i < s.count; i++) {
       if (s.type === 'boss' && G.flags.bossDead) continue;
@@ -271,6 +315,7 @@ function doSpin() {
   p.attackT = 0.2;
   Sfx.spin();
   spawnParticles(p.x, p.y - 4, 12, '#8ab8ff');
+  pushRing(p.x, p.y - 4, '#8ab8ff', 38);
   for (const e of G.enemies) {
     if (e.dead || e.dying) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
@@ -642,6 +687,46 @@ function updatePlay(dt) {
 
   updateParticles(dt);
   updatePopups(dt);
+
+  G.fade = Math.max(0, G.fade - dt * 1.6);
+  if (G.bossIntro > 0) G.bossIntro -= dt;
+
+  G.ambientT -= dt;
+  if (G.ambientT <= 0) {
+    G.ambientT = 0.22;
+    if (G.ambient.length < 42) spawnAmbient();
+  }
+  for (const ap of G.ambient) {
+    ap.t += dt;
+    ap.x += ap.vx * dt + (ap.sway ? Math.sin(ap.t * 2.5) * 16 * dt : 0);
+    ap.y += ap.vy * dt;
+    ap.life -= dt;
+  }
+  G.ambient = G.ambient.filter(a => a.life > 0);
+
+  for (const rg of G.rings) {
+    rg.r += (rg.maxR / 0.45) * dt;
+    rg.life -= dt;
+  }
+  G.rings = G.rings.filter(r => r.life > 0);
+
+  for (const pt of G.map.portals) {
+    if (Math.random() < dt * 7) {
+      const pcx = (pt.x + pt.w / 2) * 16;
+      const pcy = (pt.y + pt.h / 2) * 16;
+      G.particles.push({
+        x: pcx + Math.random() * 20 - 10,
+        y: pcy + Math.random() * 16 - 8,
+        vx: Math.random() * 8 - 4,
+        vy: -16,
+        life: 0.9,
+        maxLife: 0.9,
+        color: '#8ab8ff',
+        size: 1
+      });
+    }
+  }
+
   G.shake = Math.max(0, G.shake - dt * 2.5);
   G.saveT += dt;
   if (G.saveT > 15) { G.saveT = 0; saveGame(); }
@@ -714,6 +799,14 @@ function drawEnemy(e) {
     gameCtx.fillStyle = '#fff';
     gameCtx.fillRect(Math.round(e.x - spr.width / 2), Math.round(e.y + 8 - spr.height), spr.width, spr.height);
     gameCtx.globalAlpha = 1;
+  }
+  if (e.aggroT > 0 && !e.d.boss) {
+    const blink = ((e.aggroT * 10) | 0) % 2 === 0;
+    if (blink) {
+      gameCtx.fillStyle = '#ff5a3a';
+      gameCtx.fillRect(Math.round(e.x - 1), Math.round(e.y - spr.height - 6), 2, 5);
+      gameCtx.fillRect(Math.round(e.x - 1), Math.round(e.y - spr.height + 1), 2, 2);
+    }
   }
 }
 
@@ -807,13 +900,39 @@ function render() {
     for (let tx = x0; tx <= x1; tx++) {
       let tid = G.map.tiles[ty * G.map.w + tx];
       if (tid === TILE.WATER && ((G.time * 1.5) | 0) % 2 === 1) tid = TILE.WATER2;
+      if (tid === TILE.FLOWER && ((tx * 7 + ty * 13 + ((G.time * 1.2) | 0)) % 5) === 0) tid = TILE.FLOWER2;
       gameCtx.drawImage(SPR.tiles[tid], tx * 16, ty * 16);
+      if (tid === TILE.WATER || tid === TILE.WATER2) {
+        gameCtx.fillStyle = 'rgba(191,232,255,0.5)';
+        const up = ty > 0 ? G.map.tiles[(ty - 1) * G.map.w + tx] : tid;
+        const dn = ty < G.map.h - 1 ? G.map.tiles[(ty + 1) * G.map.w + tx] : tid;
+        const lf = tx > 0 ? G.map.tiles[ty * G.map.w + tx - 1] : tid;
+        const rt = tx < G.map.w - 1 ? G.map.tiles[ty * G.map.w + tx + 1] : tid;
+        if (up !== TILE.WATER && up !== TILE.WATER2) gameCtx.fillRect(tx * 16, ty * 16, 16, 1);
+        if (dn !== TILE.WATER && dn !== TILE.WATER2) gameCtx.fillRect(tx * 16, ty * 16 + 15, 16, 1);
+        if (lf !== TILE.WATER && lf !== TILE.WATER2) gameCtx.fillRect(tx * 16, ty * 16, 1, 16);
+        if (rt !== TILE.WATER && rt !== TILE.WATER2) gameCtx.fillRect(tx * 16 + 15, ty * 16, 1, 16);
+      }
     }
   }
+
+  for (const ap of G.ambient) {
+    gameCtx.globalAlpha = Math.max(0, Math.min(1, ap.life / 1.2)) * 0.85;
+    gameCtx.fillStyle = ap.color;
+    gameCtx.fillRect(Math.round(ap.x), Math.round(ap.y), 1, 1);
+  }
+  gameCtx.globalAlpha = 1;
 
   for (const pk of G.pickups) {
     const s = SPR.items[pk.kind];
     if (!s) continue;
+    const glowColors = { coin: '#ffd34d', shard: '#59d7e8', herb: '#7ac74f', potion: '#ff8a8a' };
+    gameCtx.globalAlpha = 0.16 + 0.1 * Math.sin(pk.t * 5);
+    gameCtx.fillStyle = glowColors[pk.kind] || '#fff';
+    gameCtx.beginPath();
+    gameCtx.arc(pk.x, pk.y - 4, 7, 0, Math.PI * 2);
+    gameCtx.fill();
+    gameCtx.globalAlpha = 1;
     const bob = Math.sin(pk.t * 4) * 1.5;
     gameCtx.drawImage(s, Math.round(pk.x - s.width / 2), Math.round(pk.y - 6 - s.height + bob));
   }
@@ -837,6 +956,16 @@ function render() {
   }
   gameCtx.globalAlpha = 1;
 
+  for (const rg of G.rings) {
+    gameCtx.globalAlpha = Math.max(0, rg.life / rg.maxLife);
+    gameCtx.strokeStyle = rg.color;
+    gameCtx.lineWidth = 2;
+    gameCtx.beginPath();
+    gameCtx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+    gameCtx.stroke();
+  }
+  gameCtx.globalAlpha = 1;
+
   drawSlash();
   drawSword();
 
@@ -845,9 +974,12 @@ function render() {
   drawPopups();
   drawEnemyBars();
   drawDarkness();
+  drawVignette();
   drawLowHp();
   drawHUD();
   drawMsg();
+  drawBossIntro();
+  drawFade();
 
   if (G.state === 'dialog') drawDialog();
   if (G.state === 'shop') drawShop();
@@ -927,6 +1059,14 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => {
   G.keys[e.code] = false;
 });
+
+function drawVignette() {
+  const grd = uctx.createRadialGradient(480, 288, 240, 480, 288, 620);
+  grd.addColorStop(0, 'rgba(0,0,0,0)');
+  grd.addColorStop(1, 'rgba(2,0,10,0.3)');
+  uctx.fillStyle = grd;
+  uctx.fillRect(0, 0, 960, 576);
+}
 
 function drawLowHp() {
   const p = G.player;

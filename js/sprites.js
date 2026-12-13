@@ -450,6 +450,16 @@ function buildTiles() {
   flower.x.fillRect(3, 12, 1, 1);
   T[TILE.FLOWER] = flower.c;
 
+  let flower2 = base('#4f9143');
+  specks(flower2, ['#447f39', '#5ba24d'], 18);
+  flower2.x.fillStyle = '#e26aa5';
+  flower2.x.fillRect(5, 5, 2, 2);
+  flower2.x.fillRect(10, 11, 2, 2);
+  flower2.x.fillStyle = '#f2e26a';
+  flower2.x.fillRect(9, 4, 1, 1);
+  flower2.x.fillRect(4, 12, 1, 1);
+  T[TILE.FLOWER2] = flower2.c;
+
   let tree = base('#4f9143');
   specks(tree, ['#447f39', '#3e7433'], 12);
   tree.x.fillStyle = '#2c5e2e';
